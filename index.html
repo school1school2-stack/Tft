@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صانع اختبارات الكفايات اللغوية</title>
+    <!-- CSS لرفع مستوى الاحترافية -->
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        body { font-family: 'Tajawal', sans-serif; background-color: #f8f9fa; }
+        .card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .btn-custom { border-radius: 10px; transition: 0.3s; }
+        .exam-header { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; padding: 30px; border-radius: 0 0 30px 30px; }
+    </style>
+</head>
+<body>
+
+<div class="exam-header text-center">
+    <h1 class="fw-bold">💎 نظام كفايات لغوية ذكي</h1>
+    <p>صمم، عاين، واحفظ اختباراتك في السحابة</p>
+</div>
+
+<div class="container mt-4">
+    <!-- عنوان الاختبار -->
+    <div class="card p-4">
+        <input type="text" id="examTitle" class="form-control form-control-lg text-center" placeholder="أدخل اسم الاختبار هنا...">
+        <div class="row g-2 mt-3">
+            <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100 btn-custom" onclick="addQuestion('أكمل الفراغ')">أكمل</button></div>
+            <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100 btn-custom" onclick="addQuestion('مثل في جملة')">مثل</button></div>
+            <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100 btn-custom" onclick="addQuestion('أعرب ما تحته خط')">أعرب</button></div>
+            <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100 btn-custom" onclick="addQuestion('استخرج من النص')">استخرج</button></div>
+            <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100 btn-custom" onclick="addQuestion('صح وخطأ')">صح/خطأ</button></div>
+            <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100 btn-custom" onclick="addQuestion('اختيار من متعدد')">اختيار</button></div>
+        </div>
+    </div>
+
+    <!-- منطقة الأسئلة -->
+    <div id="questionsList"></div>
+
+    <!-- أزرار التحكم -->
+    <div class="d-flex gap-2 mb-5">
+        <button class="btn btn-success flex-grow-1 p-3 btn-custom" onclick="saveToFirebase()">💾 حفظ في سحابة Firebase</button>
+        <button class="btn btn-danger flex-grow-1 p-3 btn-custom" onclick="exportToPDF()">📄 تصدير ملف PDF</button>
+    </div>
+</div>
+
+<!-- Firebase & PDF Libraries -->
+<script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://gstatic.com";
+
+    // إعدادات Firebase من صورتك
+    const firebaseConfig = {
+        apiKey: "AIzaSyAYrlIm7uXjgQrGrMk8qVlX7",
+        authDomain: "://firebaseapp.com",
+        projectId: "youy-apps",
+        storageBucket: "://appspot.com",
+        messagingSenderId: "699543747528",
+        appId: "1:699543747528:web:10c85ef0c93b79596620fd"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let questions = [];
+
+    // وظيفة إضافة سؤال
+    window.addQuestion = (type) => {
+        const id = Date.now();
+        questions.push({ id, type, text: '' });
+        renderQuestions();
+    };
+
+    // حذف سؤال
+    window.removeQuestion = (id) => {
+        questions = questions.filter(q => q.id !== id);
+        renderQuestions();
+    };
+
+    // عرض الأسئلة
+    function renderQuestions() {
+        const container = document.getElementById('questionsList');
+        container.innerHTML = questions.map((q, index) => `
+            <div class="card p-3 animate__animated animate__fadeIn">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge bg-secondary">${q.type}</span>
+                    <button class="btn-close" onclick="removeQuestion(${q.id})"></button>
+                </div>
+                <input type="text" class="form-control" placeholder="اكتب نص السؤال هنا..." 
+                       oninput="questions[${index}].text = this.value">
+                ${q.type === 'اختيار من متعدد' ? `
+                    <div class="row g-2 mt-2">
+                        <div class="col-3"><input type="text" class="form-control form-control-sm" placeholder="خيار 1"></div>
+                        <div class="col-3"><input type="text" class="form-control form-control-sm" placeholder="خيار 2"></div>
+                        <div class="col-3"><input type="text" class="form-control form-control-sm" placeholder="خيار 3"></div>
+                        <div class="col-3"><input type="text" class="form-control form-control-sm" placeholder="خيار 4"></div>
+                    </div>
+                ` : ''}
+            </div>
+        `).join('');
+    }
+
+    // حفظ في السحابة
+    window.saveToFirebase = async () => {
+        const title = document.getElementById('examTitle').value;
+        if (!title || questions.length === 0) return alert("يرجى إكمال البيانات");
+        
+        try {
+            await addDoc(collection(db, "exams"), {
+                examName: title,
+                data: questions,
+                createdAt: serverTimestamp()
+            });
+            alert("تم التخزين بنجاح في سحابتك!");
+        } catch (e) { alert("خطأ في الحفظ: " + e.message); }
+    };
+</script>
+
+<script src="https://cloudflare.com"></script>
+<script>
+    // تصدير PDF (نسخة مبسطة)
+    function exportToPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const title = document.getElementById('examTitle').value || "اختبار كفايات";
+        
+        doc.text(title, 105, 20, { align: "center" });
+        // ملاحظة: اللغة العربية تحتاج لخط مخصص في jsPDF لتعمل بشكل سليم
+        alert("جاري تجهيز ملف PDF... تأكد من استكمال الخطوط العربية");
+        doc.save(`${title}.pdf`);
+    }
+</script>
+
+</body>
+</html>
